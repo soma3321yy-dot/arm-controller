@@ -1,0 +1,6 @@
+{
+  "name": "AirAim",
+  "description": "Wireless mobile-first virtual FPS controller for controlling browser FPS games on a MacBook over local Wi-Fi via WebSocket.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
