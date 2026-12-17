@@ -7,6 +7,7 @@ import {
   computeAimDelta,
   mapMovementToWasd,
   normalizeJoystickVector,
+  shouldAutoSprint,
   validateConnectionConfig,
 } from './controllerMath';
 import {
@@ -43,6 +44,15 @@ test('mapMovementToWasd handles cardinal and diagonal directions', () => {
   assert.deepEqual(mapMovementToWasd(0, -0.8), { w: true, a: false, s: false, d: false });
   assert.deepEqual(mapMovementToWasd(-0.7, 0.7), { w: false, a: true, s: true, d: false });
   assert.deepEqual(mapMovementToWasd(0.1, -0.1), { w: false, a: false, s: false, d: false });
+});
+
+test('shouldAutoSprint triggers only when left stick is pushed past 90% forward', () => {
+  assert.equal(shouldAutoSprint(0), false);
+  assert.equal(shouldAutoSprint(-0.89), false);
+  assert.equal(shouldAutoSprint(-0.9), false);
+  assert.equal(shouldAutoSprint(-0.91), true);
+  assert.equal(shouldAutoSprint(-1.0), true);
+  assert.equal(shouldAutoSprint(0.95), false);
 });
 
 test('computeAimDelta scales by sensitivity and filters micro-noise', () => {
@@ -110,15 +120,32 @@ test('preferences load, sanitize, and persist in storage', () => {
   };
 
   assert.deepEqual(loadPreferences(mockStorage), DEFAULT_PREFERENCES);
+  assert.equal(DEFAULT_PREFERENCES.adsMode, 'toggle');
 
   const dirty = sanitizePreferences({
     joystickSize: 999,
     aimSensitivity: 0.1,
+    aimCurveStrength: 8,
+    adsSensitivityMultiplier: 0.05,
+    adsMode: 'hold',
+    fireSensitivityReductionEnabled: false,
+    fireSensitivityMultiplier: 0.1,
+    aimSmoothing: 140,
+    aimDeadzone: 10,
+    autoFireWhileAds: true,
     handedness: 'left',
     vibrationEnabled: false,
   });
   assert.equal(dirty.joystickSize, 176);
   assert.equal(dirty.aimSensitivity, 0.4);
+  assert.equal(dirty.aimCurveStrength, 2.5);
+  assert.equal(dirty.adsSensitivityMultiplier, 0.2);
+  assert.equal(dirty.adsMode, 'hold');
+  assert.equal(dirty.fireSensitivityReductionEnabled, false);
+  assert.equal(dirty.fireSensitivityMultiplier, 0.3);
+  assert.equal(dirty.aimSmoothing, 100);
+  assert.equal(dirty.aimDeadzone, 2.5);
+  assert.equal(dirty.autoFireWhileAds, true);
   assert.equal(dirty.handedness, 'left');
   assert.equal(dirty.vibrationEnabled, false);
 
@@ -126,4 +153,7 @@ test('preferences load, sanitize, and persist in storage', () => {
   const loaded = loadPreferences(mockStorage);
   assert.equal(loaded.handedness, 'left');
   assert.equal(loaded.joystickSize, 176);
+  assert.equal(loaded.adsMode, 'hold');
+  assert.equal(loaded.fireSensitivityReductionEnabled, false);
+  assert.equal(loaded.autoFireWhileAds, true);
 });

@@ -153,7 +153,11 @@ export const HudElementWrapper: React.FC<HudElementWrapperProps> = ({
       onPointerUp={handleDragPointerUp}
       onPointerCancel={handleDragPointerUp}
       className={`absolute top-0 left-0 touch-surface ${
-        canEdit ? 'cursor-grab active:cursor-grabbing z-30' : 'z-10'
+        canEdit
+          ? 'cursor-grab active:cursor-grabbing z-30'
+          : element.kind === 'lookpad'
+            ? 'z-10'
+            : 'z-20'
       }`}
     >
       {/* Inner controller widget: disabled during Edit Mode so drags move the element */}

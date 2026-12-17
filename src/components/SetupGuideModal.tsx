@@ -11,8 +11,10 @@ from pynput.keyboard import Controller as Kb, Key
 from pynput.mouse import Controller as Mouse, Button
 
 kb, mouse = Kb(), Mouse()
-KEY_MAP = {"w": "w", "a": "a", "s": "s", "d": "d",
-           "jump": Key.space, "reload": "r", "crouch": "c", "sprint": Key.shift}
+KEY_MAP = {"w": "w", "a": "a", "s": "s", "d": "d", "sprint": Key.shift,
+           "jump": Key.space, "crouch": "c", "reload": "r", "knife": "f",
+           "grenade": "g", "slot1": "1", "slot2": "2", "interact": "e", "scoreboard": Key.tab}
+SPECIAL = {"space": Key.space, "tab": Key.tab, "shift": Key.shift}
 pressed_wasd = set()
 
 async def handler(ws):
@@ -32,13 +34,14 @@ async def handler(ws):
         elif t == "aim":
             mouse.move(msg.get("dx", 0), msg.get("dy", 0))
         elif t == "button":
-            name, down = msg.get("name"), bool(msg.get("pressed"))
-            if name == "fire":
+            name, down, ck = msg.get("name"), bool(msg.get("pressed")), msg.get("key")
+            k = (SPECIAL.get(ck.lower(), ck.lower()) if ck else KEY_MAP.get(name))
+            if name == "fire" and not ck:
                 mouse.press(Button.left) if down else mouse.release(Button.left)
-            elif name == "aim":
+            elif name == "aim" and not ck:
                 mouse.press(Button.right) if down else mouse.release(Button.right)
-            elif name in KEY_MAP:
-                kb.press(KEY_MAP[name]) if down else kb.release(KEY_MAP[name])
+            elif k is not None:
+                kb.press(k) if down else kb.release(k)
 
 async def main():
     async with websockets.serve(handler, "0.0.0.0", 8765):

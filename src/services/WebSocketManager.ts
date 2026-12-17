@@ -316,19 +316,23 @@ export class WebSocketManager {
   }
 
   public sendMovement(x: number, y: number, wasd?: WasdState): boolean {
-    return this.sendRaw(buildMovementMessage(x, y, wasd));
+    return this.sendRaw(buildMovementMessage(x, y, wasd), true);
   }
 
   public sendAim(dx: number, dy: number): boolean {
-    return this.sendRaw(buildAimMessage(dx, dy));
+    return this.sendRaw(buildAimMessage(dx, dy), true);
   }
 
-  public sendButton(name: ButtonName, pressed: boolean): boolean {
-    return this.sendRaw(buildButtonMessage(name, pressed));
+  public sendButton(name: ButtonName, pressed: boolean, key?: string): boolean {
+    return this.sendRaw(buildButtonMessage(name, pressed, key), false);
   }
 
-  private sendRaw(payload: ControllerMessage): boolean {
+  private sendRaw(payload: ControllerMessage, dropIfCongested = false): boolean {
     if (!this.isConnected() || !this.socket) {
+      return false;
+    }
+    // Drop stale high-frequency look/movement updates instead of queuing backlog
+    if (dropIfCongested && this.socket.bufferedAmount > 1024) {
       return false;
     }
     try {

@@ -6,31 +6,49 @@ import type {
   LayoutStoreState,
 } from '../types/controller';
 
-export const LAYOUT_STORAGE_KEY = 'airaim.layouts.v1';
+export const LAYOUT_STORAGE_KEY = 'airaim.layouts.v6';
 
 export const HUD_ELEMENT_IDS: HudElementId[] = [
   'leftJoystick',
-  'rightJoystick',
-  'fire',
+  'freeLookPad',
+  'fireLeft',
+  'fireRight',
   'aim',
+  'sniperLock',
   'jump',
-  'reload',
   'crouch',
-  'sprint',
+  'reload',
+  'knife',
+  'grenade',
+  'slot1',
+  'slot2',
+  'interact',
+  'scoreboard',
 ];
 
 export const HUD_ELEMENT_META: Record<
   HudElementId,
-  { label: string; kind: 'joystick' | 'button' }
+  {
+    label: string;
+    kind: 'joystick' | 'lookpad' | 'button';
+    defaultKeyBind?: string;
+  }
 > = {
-  leftJoystick: { label: 'Left Joystick', kind: 'joystick' },
-  rightJoystick: { label: 'Right Joystick', kind: 'joystick' },
-  fire: { label: 'FIRE', kind: 'button' },
-  aim: { label: 'AIM', kind: 'button' },
-  jump: { label: 'JUMP', kind: 'button' },
-  reload: { label: 'RELOAD', kind: 'button' },
-  crouch: { label: 'CROUCH', kind: 'button' },
-  sprint: { label: 'SPRINT', kind: 'button' },
+  leftJoystick: { label: 'Move Joystick (WASD + Shift)', kind: 'joystick' },
+  freeLookPad: { label: 'Free-Look Area', kind: 'lookpad' },
+  fireLeft: { label: 'FIRE L', kind: 'button', defaultKeyBind: 'Mouse 1' },
+  fireRight: { label: 'FIRE R', kind: 'button', defaultKeyBind: 'Mouse 1' },
+  aim: { label: 'ADS (Left Index)', kind: 'button', defaultKeyBind: 'Mouse 2' },
+  sniperLock: { label: 'Sniper / Hard Lock', kind: 'button' },
+  jump: { label: 'JUMP', kind: 'button', defaultKeyBind: 'Space' },
+  crouch: { label: 'CROUCH (Toggle)', kind: 'button', defaultKeyBind: 'C' },
+  reload: { label: 'RELOAD', kind: 'button', defaultKeyBind: 'R' },
+  knife: { label: 'KNIFE', kind: 'button', defaultKeyBind: 'F' },
+  grenade: { label: 'GRENADE', kind: 'button', defaultKeyBind: 'G' },
+  slot1: { label: 'SLOT 1 (Primary)', kind: 'button', defaultKeyBind: '1' },
+  slot2: { label: 'SLOT 2 (Secondary)', kind: 'button', defaultKeyBind: '2' },
+  interact: { label: 'INTERACT (Use)', kind: 'button', defaultKeyBind: 'E' },
+  scoreboard: { label: 'SCOREBOARD', kind: 'button', defaultKeyBind: 'Tab' },
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -46,83 +64,166 @@ export function createDefaultElements(): Record<HudElementId, HudElementLayout> 
   return {
     leftJoystick: {
       id: 'leftJoystick',
-      label: 'Left Joystick',
+      label: HUD_ELEMENT_META.leftJoystick.label,
       kind: 'joystick',
-      xNorm: 0.02,
-      yNorm: 0.96,
-      width: 136,
-      height: 136,
+      xNorm: 0.03,
+      yNorm: 0.94,
+      width: 130,
+      height: 130,
       opacity: 0.95,
     },
-    rightJoystick: {
-      id: 'rightJoystick',
-      label: 'Right Joystick',
-      kind: 'joystick',
-      xNorm: 0.72,
-      yNorm: 0.96,
-      width: 136,
-      height: 136,
-      opacity: 0.95,
+    freeLookPad: {
+      id: 'freeLookPad',
+      label: HUD_ELEMENT_META.freeLookPad.label,
+      kind: 'lookpad',
+      xNorm: 1.0,
+      yNorm: 0.0,
+      width: 420,
+      height: 320,
+      opacity: 0.96,
+      fillHalfScreen: true,
     },
-    fire: {
-      id: 'fire',
-      label: 'FIRE',
+    fireLeft: {
+      id: 'fireLeft',
+      label: HUD_ELEMENT_META.fireLeft.label,
       kind: 'button',
-      xNorm: 0.99,
-      yNorm: 0.5,
-      width: 104,
-      height: 58,
+      xNorm: 0.0,
+      yNorm: 0.0,
+      width: 118,
+      height: 62,
       opacity: 0.98,
+      keyBind: 'Mouse 1',
+    },
+    fireRight: {
+      id: 'fireRight',
+      label: HUD_ELEMENT_META.fireRight.label,
+      kind: 'button',
+      xNorm: 1.0,
+      yNorm: 0.0,
+      width: 118,
+      height: 62,
+      opacity: 0.98,
+      keyBind: 'Mouse 1',
     },
     aim: {
       id: 'aim',
-      label: 'AIM',
+      label: HUD_ELEMENT_META.aim.label,
       kind: 'button',
-      xNorm: 0.85,
-      yNorm: 0.5,
-      width: 78,
-      height: 54,
-      opacity: 0.95,
+      xNorm: 0.175,
+      yNorm: 0.0,
+      width: 84,
+      height: 58,
+      opacity: 0.96,
+      keyBind: 'Mouse 2',
+    },
+    sniperLock: {
+      id: 'sniperLock',
+      label: HUD_ELEMENT_META.sniperLock.label,
+      kind: 'button',
+      xNorm: 0.635,
+      yNorm: 0.57,
+      width: 148,
+      height: 44,
+      opacity: 0.94,
+    },
+    scoreboard: {
+      id: 'scoreboard',
+      label: HUD_ELEMENT_META.scoreboard.label,
+      kind: 'button',
+      xNorm: 0.26,
+      yNorm: 0.99,
+      width: 58,
+      height: 44,
+      opacity: 0.86,
+      keyBind: 'Tab',
+    },
+    slot1: {
+      id: 'slot1',
+      label: HUD_ELEMENT_META.slot1.label,
+      kind: 'button',
+      xNorm: 0.36,
+      yNorm: 0.99,
+      width: 58,
+      height: 44,
+      opacity: 0.88,
+      keyBind: '1',
+    },
+    slot2: {
+      id: 'slot2',
+      label: HUD_ELEMENT_META.slot2.label,
+      kind: 'button',
+      xNorm: 0.46,
+      yNorm: 0.99,
+      width: 58,
+      height: 44,
+      opacity: 0.88,
+      keyBind: '2',
+    },
+    knife: {
+      id: 'knife',
+      label: HUD_ELEMENT_META.knife.label,
+      kind: 'button',
+      xNorm: 0.56,
+      yNorm: 0.78,
+      width: 68,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'F',
+    },
+    grenade: {
+      id: 'grenade',
+      label: HUD_ELEMENT_META.grenade.label,
+      kind: 'button',
+      xNorm: 0.675,
+      yNorm: 0.78,
+      width: 68,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'G',
     },
     jump: {
       id: 'jump',
-      label: 'JUMP',
+      label: HUD_ELEMENT_META.jump.label,
       kind: 'button',
-      xNorm: 0.87,
-      yNorm: 0.75,
-      width: 82,
-      height: 48,
-      opacity: 0.92,
+      xNorm: 0.61,
+      yNorm: 0.99,
+      width: 72,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'Space',
     },
     reload: {
       id: 'reload',
-      label: 'RELOAD',
+      label: HUD_ELEMENT_META.reload.label,
       kind: 'button',
-      xNorm: 0.99,
-      yNorm: 0.75,
-      width: 86,
-      height: 48,
-      opacity: 0.92,
+      xNorm: 0.73,
+      yNorm: 0.99,
+      width: 74,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'R',
     },
     crouch: {
       id: 'crouch',
-      label: 'CROUCH',
+      label: HUD_ELEMENT_META.crouch.label,
       kind: 'button',
-      xNorm: 0.87,
-      yNorm: 0.98,
-      width: 86,
-      height: 48,
-      opacity: 0.92,
+      xNorm: 0.85,
+      yNorm: 0.99,
+      width: 76,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'C',
     },
-    sprint: {
-      id: 'sprint',
-      label: 'SPRINT',
+    interact: {
+      id: 'interact',
+      label: HUD_ELEMENT_META.interact.label,
       kind: 'button',
-      xNorm: 0.99,
-      yNorm: 0.98,
-      width: 86,
-      height: 48,
-      opacity: 0.92,
+      xNorm: 0.985,
+      yNorm: 0.99,
+      width: 74,
+      height: 44,
+      opacity: 0.9,
+      keyBind: 'E',
     },
   };
 }
@@ -131,83 +232,166 @@ export function createCompactElements(): Record<HudElementId, HudElementLayout> 
   return {
     leftJoystick: {
       id: 'leftJoystick',
-      label: 'Left Joystick',
+      label: HUD_ELEMENT_META.leftJoystick.label,
       kind: 'joystick',
-      xNorm: 0.01,
-      yNorm: 0.98,
+      xNorm: 0.03,
+      yNorm: 0.95,
       width: 112,
       height: 112,
       opacity: 0.92,
     },
-    rightJoystick: {
-      id: 'rightJoystick',
-      label: 'Right Joystick',
-      kind: 'joystick',
-      xNorm: 0.74,
-      yNorm: 0.98,
-      width: 112,
-      height: 112,
-      opacity: 0.92,
+    freeLookPad: {
+      id: 'freeLookPad',
+      label: HUD_ELEMENT_META.freeLookPad.label,
+      kind: 'lookpad',
+      xNorm: 1.0,
+      yNorm: 0.0,
+      width: 420,
+      height: 320,
+      opacity: 0.94,
+      fillHalfScreen: true,
     },
-    fire: {
-      id: 'fire',
-      label: 'FIRE',
+    fireLeft: {
+      id: 'fireLeft',
+      label: HUD_ELEMENT_META.fireLeft.label,
       kind: 'button',
-      xNorm: 0.99,
-      yNorm: 0.52,
-      width: 88,
-      height: 50,
+      xNorm: 0.0,
+      yNorm: 0.0,
+      width: 108,
+      height: 56,
       opacity: 0.96,
+      keyBind: 'Mouse 1',
+    },
+    fireRight: {
+      id: 'fireRight',
+      label: HUD_ELEMENT_META.fireRight.label,
+      kind: 'button',
+      xNorm: 1.0,
+      yNorm: 0.0,
+      width: 108,
+      height: 56,
+      opacity: 0.96,
+      keyBind: 'Mouse 1',
     },
     aim: {
       id: 'aim',
-      label: 'AIM',
+      label: HUD_ELEMENT_META.aim.label,
       kind: 'button',
-      xNorm: 0.87,
-      yNorm: 0.52,
-      width: 68,
-      height: 46,
+      xNorm: 0.17,
+      yNorm: 0.0,
+      width: 76,
+      height: 52,
+      opacity: 0.94,
+      keyBind: 'Mouse 2',
+    },
+    sniperLock: {
+      id: 'sniperLock',
+      label: HUD_ELEMENT_META.sniperLock.label,
+      kind: 'button',
+      xNorm: 0.635,
+      yNorm: 0.58,
+      width: 140,
+      height: 44,
       opacity: 0.92,
+    },
+    scoreboard: {
+      id: 'scoreboard',
+      label: HUD_ELEMENT_META.scoreboard.label,
+      kind: 'button',
+      xNorm: 0.25,
+      yNorm: 0.99,
+      width: 56,
+      height: 44,
+      opacity: 0.84,
+      keyBind: 'Tab',
+    },
+    slot1: {
+      id: 'slot1',
+      label: HUD_ELEMENT_META.slot1.label,
+      kind: 'button',
+      xNorm: 0.35,
+      yNorm: 0.99,
+      width: 56,
+      height: 44,
+      opacity: 0.86,
+      keyBind: '1',
+    },
+    slot2: {
+      id: 'slot2',
+      label: HUD_ELEMENT_META.slot2.label,
+      kind: 'button',
+      xNorm: 0.45,
+      yNorm: 0.99,
+      width: 56,
+      height: 44,
+      opacity: 0.86,
+      keyBind: '2',
+    },
+    knife: {
+      id: 'knife',
+      label: HUD_ELEMENT_META.knife.label,
+      kind: 'button',
+      xNorm: 0.56,
+      yNorm: 0.78,
+      width: 64,
+      height: 44,
+      opacity: 0.86,
+      keyBind: 'F',
+    },
+    grenade: {
+      id: 'grenade',
+      label: HUD_ELEMENT_META.grenade.label,
+      kind: 'button',
+      xNorm: 0.675,
+      yNorm: 0.78,
+      width: 64,
+      height: 44,
+      opacity: 0.86,
+      keyBind: 'G',
     },
     jump: {
       id: 'jump',
-      label: 'JUMP',
+      label: HUD_ELEMENT_META.jump.label,
       kind: 'button',
-      xNorm: 0.88,
-      yNorm: 0.76,
-      width: 72,
+      xNorm: 0.61,
+      yNorm: 0.99,
+      width: 66,
       height: 44,
-      opacity: 0.9,
+      opacity: 0.86,
+      keyBind: 'Space',
     },
     reload: {
       id: 'reload',
-      label: 'RELOAD',
+      label: HUD_ELEMENT_META.reload.label,
       kind: 'button',
-      xNorm: 0.99,
-      yNorm: 0.76,
-      width: 74,
+      xNorm: 0.73,
+      yNorm: 0.99,
+      width: 68,
       height: 44,
-      opacity: 0.9,
+      opacity: 0.86,
+      keyBind: 'R',
     },
     crouch: {
       id: 'crouch',
-      label: 'CROUCH',
+      label: HUD_ELEMENT_META.crouch.label,
       kind: 'button',
-      xNorm: 0.88,
+      xNorm: 0.85,
       yNorm: 0.99,
-      width: 74,
+      width: 70,
       height: 44,
-      opacity: 0.9,
+      opacity: 0.86,
+      keyBind: 'C',
     },
-    sprint: {
-      id: 'sprint',
-      label: 'SPRINT',
+    interact: {
+      id: 'interact',
+      label: HUD_ELEMENT_META.interact.label,
       kind: 'button',
-      xNorm: 0.99,
+      xNorm: 0.985,
       yNorm: 0.99,
-      width: 74,
+      width: 68,
       height: 44,
-      opacity: 0.9,
+      opacity: 0.86,
+      keyBind: 'E',
     },
   };
 }
@@ -271,8 +455,8 @@ export interface PixelRect {
 
 /**
  * Resolves a normalized HUD element into pixel coordinates guaranteed to remain
- * inside [0, canvasW] x [0, canvasH]. Automatically scales down slightly only if
- * a viewport is smaller than the element itself.
+ * inside [0, canvasW] x [0, canvasH]. When freeLookPad has fillHalfScreen enabled,
+ * it automatically spans the full right (or mirrored left) half of the canvas.
  */
 export function resolveElementPixelRect(
   el: HudElementLayout,
@@ -282,10 +466,20 @@ export function resolveElementPixelRect(
   const safeCanvasW = Math.max(120, canvasW);
   const safeCanvasH = Math.max(120, canvasH);
 
+  if (el.kind === 'lookpad' && el.fillHalfScreen) {
+    const halfW = Math.floor(safeCanvasW * 0.5);
+    const onLeftHalf = el.xNorm < 0.5;
+    return {
+      x: onLeftHalf ? 0 : Math.floor(safeCanvasW - halfW),
+      y: 0,
+      width: halfW,
+      height: Math.floor(safeCanvasH),
+    };
+  }
+
   let width = el.width;
   let height = el.height;
 
-  // Ensure even very narrow portrait phones never clip an oversized joystick/button
   if (el.kind === 'joystick') {
     const maxDim = Math.min(safeCanvasW * 0.44, safeCanvasH * 0.56);
     if (width > maxDim) {
@@ -293,9 +487,12 @@ export function resolveElementPixelRect(
       width = clampedDim;
       height = clampedDim;
     }
+  } else if (el.kind === 'lookpad') {
+    width = Math.min(width, Math.max(120, Math.floor(safeCanvasW * 0.65)));
+    height = Math.min(height, Math.max(100, Math.floor(safeCanvasH)));
   } else {
-    width = Math.min(width, Math.max(54, Math.floor(safeCanvasW * 0.45)));
-    height = Math.min(height, Math.max(44, Math.floor(safeCanvasH * 0.4)));
+    width = Math.min(width, Math.max(54, Math.floor(safeCanvasW * 0.42)));
+    height = Math.min(height, Math.max(44, Math.floor(safeCanvasH * 0.36)));
   }
 
   const maxX = Math.max(0, safeCanvasW - width);
@@ -372,7 +569,6 @@ export function computeSnappedPosition(
     nextY = Math.round(nextY / gridSize) * gridSize;
   }
 
-  // Canvas center alignment
   const canvasCenterX = canvasW / 2;
   const canvasCenterY = canvasH / 2;
   if (Math.abs(rawX + width / 2 - canvasCenterX) <= threshold) {
@@ -384,13 +580,11 @@ export function computeSnappedPosition(
     horizontal.push(Math.round(canvasCenterY));
   }
 
-  // Sibling edges & centerlines
   for (const id of HUD_ELEMENT_IDS) {
     if (id === activeId) continue;
     const other = allRects[id];
     if (!other) continue;
 
-    // Left edge, center, right edge
     if (Math.abs(rawX - other.x) <= threshold) {
       nextX = other.x;
       vertical.push(other.x);
@@ -404,7 +598,6 @@ export function computeSnappedPosition(
       vertical.push(other.x + other.width);
     }
 
-    // Top edge, center, bottom edge
     if (Math.abs(rawY - other.y) <= threshold) {
       nextY = other.y;
       horizontal.push(other.y);
@@ -447,12 +640,26 @@ export function resizeElementWithBounds(
   canvasH: number,
 ): HudElementLayout {
   if (el.kind === 'joystick') {
-    const maxDim = Math.max(96, Math.min(200, Math.floor(Math.min(canvasW, canvasH) * 0.65)));
+    const maxDim = Math.max(
+      96,
+      Math.min(200, Math.floor(Math.min(canvasW, canvasH) * 0.65)),
+    );
     const nextSize = Math.round(clamp(desiredWidth, 92, maxDim));
     return {
       ...el,
       width: nextSize,
       height: nextSize,
+    };
+  }
+
+  if (el.kind === 'lookpad') {
+    const maxW = Math.max(160, Math.floor(canvasW * 0.65));
+    const maxH = Math.max(140, Math.floor(canvasH));
+    return {
+      ...el,
+      fillHalfScreen: false,
+      width: Math.round(clamp(desiredWidth, 140, maxW)),
+      height: Math.round(clamp(desiredHeight, 120, maxH)),
     };
   }
 
@@ -603,16 +810,29 @@ function sanitizeElement(
   if (!raw || typeof raw !== 'object') return { ...fallback };
 
   const kind = HUD_ELEMENT_META[id].kind;
+  const maxW = kind === 'lookpad' ? 960 : 220;
+  const maxH = kind === 'lookpad' ? 720 : 160;
+  const minW = kind === 'joystick' ? 92 : kind === 'lookpad' ? 140 : 56;
+  const minH = kind === 'lookpad' ? 120 : 44;
+
   const width =
     typeof raw.width === 'number' && !Number.isNaN(raw.width)
-      ? Math.round(clamp(raw.width, kind === 'joystick' ? 92 : 56, 220))
+      ? Math.round(clamp(raw.width, minW, maxW))
       : fallback.width;
   const height =
     kind === 'joystick'
       ? width
       : typeof raw.height === 'number' && !Number.isNaN(raw.height)
-        ? Math.round(clamp(raw.height, 44, 160))
+        ? Math.round(clamp(raw.height, minH, maxH))
         : fallback.height;
+
+  const defaultKeyBind = HUD_ELEMENT_META[id].defaultKeyBind;
+  const sanitizedKeyBind =
+    defaultKeyBind !== undefined
+      ? typeof raw.keyBind === 'string' && raw.keyBind.trim()
+        ? raw.keyBind.trim().slice(0, 16)
+        : fallback.keyBind ?? defaultKeyBind
+      : undefined;
 
   return {
     id,
@@ -632,6 +852,13 @@ function sanitizeElement(
       typeof raw.opacity === 'number' && !Number.isNaN(raw.opacity)
         ? roundTo(clamp(raw.opacity, 0.25, 1), 2)
         : fallback.opacity,
+    keyBind: sanitizedKeyBind,
+    fillHalfScreen:
+      kind === 'lookpad'
+        ? typeof raw.fillHalfScreen === 'boolean'
+          ? raw.fillHalfScreen
+          : fallback.fillHalfScreen
+        : undefined,
   };
 }
 
@@ -678,7 +905,6 @@ export function sanitizeLayoutStore(
     });
   }
 
-  // Ensure built-in profiles always exist
   for (const reqId of ['default', 'compact', 'custom'] as const) {
     if (!sanitizedProfiles.some((p) => p.id === reqId)) {
       const fallback = initial.profiles.find((p) => p.id === reqId)!;

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist dev-dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/controllerMath.test.ts src/utils/hudLayout.test.ts"
+    "test": "tsx --test src/utils/controllerMath.test.ts src/utils/hudLayout.test.ts src/utils/aimPipeline.test.ts src/utils/sniperLock.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

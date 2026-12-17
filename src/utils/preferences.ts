@@ -1,10 +1,18 @@
 import type { ControllerPreferences } from '../types/controller';
 
-export const PREFERENCES_STORAGE_KEY = 'airaim.preferences.v1';
+export const PREFERENCES_STORAGE_KEY = 'airaim.preferences.v2';
 
 export const DEFAULT_PREFERENCES: ControllerPreferences = {
   joystickSize: 136,
   aimSensitivity: 1.4,
+  aimCurveStrength: 1.0,
+  adsSensitivityMultiplier: 0.65,
+  adsMode: 'toggle',
+  fireSensitivityReductionEnabled: true,
+  fireSensitivityMultiplier: 0.75,
+  aimSmoothing: 35,
+  aimDeadzone: 0.3,
+  autoFireWhileAds: false,
   handedness: 'right',
   vibrationEnabled: true,
   wasdMapping: true,
@@ -37,6 +45,49 @@ export function sanitizePreferences(
         clampNumber(raw.aimSensitivity, 0.4, 3.0, DEFAULT_PREFERENCES.aimSensitivity) *
           10,
       ) / 10,
+    aimCurveStrength:
+      Math.round(
+        clampNumber(
+          raw.aimCurveStrength,
+          0.0,
+          2.5,
+          DEFAULT_PREFERENCES.aimCurveStrength,
+        ) * 10,
+      ) / 10,
+    adsSensitivityMultiplier:
+      Math.round(
+        clampNumber(
+          raw.adsSensitivityMultiplier,
+          0.2,
+          1.5,
+          DEFAULT_PREFERENCES.adsSensitivityMultiplier,
+        ) * 100,
+      ) / 100,
+    adsMode: raw.adsMode === 'hold' ? 'hold' : 'toggle',
+    fireSensitivityReductionEnabled:
+      typeof raw.fireSensitivityReductionEnabled === 'boolean'
+        ? raw.fireSensitivityReductionEnabled
+        : DEFAULT_PREFERENCES.fireSensitivityReductionEnabled,
+    fireSensitivityMultiplier:
+      Math.round(
+        clampNumber(
+          raw.fireSensitivityMultiplier,
+          0.3,
+          1.0,
+          DEFAULT_PREFERENCES.fireSensitivityMultiplier,
+        ) * 100,
+      ) / 100,
+    aimSmoothing: Math.round(
+      clampNumber(raw.aimSmoothing, 0, 100, DEFAULT_PREFERENCES.aimSmoothing),
+    ),
+    aimDeadzone:
+      Math.round(
+        clampNumber(raw.aimDeadzone, 0.0, 2.5, DEFAULT_PREFERENCES.aimDeadzone) * 10,
+      ) / 10,
+    autoFireWhileAds:
+      typeof raw.autoFireWhileAds === 'boolean'
+        ? raw.autoFireWhileAds
+        : DEFAULT_PREFERENCES.autoFireWhileAds,
     handedness: raw.handedness === 'left' ? 'left' : 'right',
     vibrationEnabled:
       typeof raw.vibrationEnabled === 'boolean'

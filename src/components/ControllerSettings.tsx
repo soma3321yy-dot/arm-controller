@@ -49,6 +49,277 @@ export const ControllerSettings: React.FC<ControllerSettingsProps> = ({
         </div>
 
         <div className="mt-4 space-y-5">
+          {/* Look Sensitivity */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="aim-sensitivity-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                Look Sensitivity
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {preferences.aimSensitivity.toFixed(1)}x
+              </span>
+            </div>
+            <input
+              id="aim-sensitivity-slider"
+              data-testid="slider-aim-sensitivity"
+              type="range"
+              min={0.4}
+              max={3.0}
+              step={0.1}
+              value={preferences.aimSensitivity}
+              onChange={(e) =>
+                onUpdate({ aimSensitivity: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400 cursor-pointer"
+            />
+          </div>
+
+          {/* Velocity Curve Strength */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="curve-strength-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                Velocity Curve Strength
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {preferences.aimCurveStrength === 0
+                  ? 'Linear (0.0)'
+                  : preferences.aimCurveStrength.toFixed(1)}
+              </span>
+            </div>
+            <input
+              id="curve-strength-slider"
+              data-testid="slider-curve-strength"
+              type="range"
+              min={0.0}
+              max={2.5}
+              step={0.1}
+              value={preferences.aimCurveStrength}
+              onChange={(e) =>
+                onUpdate({ aimCurveStrength: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400 cursor-pointer"
+            />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Slow finger motion stays low-gain for micro-aim; fast swipes ramp
+              up speed.
+            </p>
+          </div>
+
+          {/* ADS Sensitivity Multiplier */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="ads-multiplier-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                ADS Sensitivity Multiplier
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {preferences.adsSensitivityMultiplier.toFixed(2)}x
+              </span>
+            </div>
+            <input
+              id="ads-multiplier-slider"
+              data-testid="slider-ads-multiplier"
+              type="range"
+              min={0.2}
+              max={1.5}
+              step={0.05}
+              value={preferences.adsSensitivityMultiplier}
+              onChange={(e) =>
+                onUpdate({ adsSensitivityMultiplier: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400 cursor-pointer"
+            />
+          </div>
+
+          {/* ADS Activation Mode */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-sm font-medium text-slate-200">
+                ADS Button Mode (Right Mouse Button)
+              </span>
+              <span className="text-[11px] font-mono-tabular text-cyan-300">
+                {preferences.adsMode === 'toggle' ? 'Toggle (Default)' : 'Hold'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#050814] border border-slate-800">
+              <button
+                type="button"
+                data-testid="ads-mode-toggle"
+                onClick={() => onUpdate({ adsMode: 'toggle' })}
+                aria-pressed={preferences.adsMode === 'toggle'}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
+                  preferences.adsMode === 'toggle'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Toggle ADS (Default)
+              </button>
+              <button
+                type="button"
+                data-testid="ads-mode-hold"
+                onClick={() => onUpdate({ adsMode: 'hold' })}
+                aria-pressed={preferences.adsMode === 'hold'}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
+                  preferences.adsMode === 'hold'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Hold ADS
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Toggle: tap once to hold right-click ADS, tap again to release. Hold: aims only while finger stays on ADS.
+            </p>
+          </div>
+
+          {/* Fire Sensitivity Reduction (ADS Only) */}
+          <div className="rounded-xl bg-[#060B18] border border-sky-500/25 p-3.5 space-y-3">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div className="text-sm font-medium text-slate-200">
+                  Fire Sensitivity Reduction (ADS Only)
+                </div>
+                <div className="text-xs text-slate-400">
+                  Reduce look speed while firing only when ADS is active; hip-fire stays full speed
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="toggle-fire-sens-ads"
+                checked={preferences.fireSensitivityReductionEnabled}
+                onChange={(e) =>
+                  onUpdate({
+                    fireSensitivityReductionEnabled: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 accent-cyan-400 shrink-0"
+              />
+            </label>
+
+            {preferences.fireSensitivityReductionEnabled && (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="fire-sens-multiplier-slider"
+                    className="text-xs font-medium text-slate-300"
+                  >
+                    ADS Firing Look Scale
+                  </label>
+                  <span className="text-xs font-mono-tabular text-cyan-300">
+                    {preferences.fireSensitivityMultiplier.toFixed(2)}x
+                  </span>
+                </div>
+                <input
+                  id="fire-sens-multiplier-slider"
+                  data-testid="slider-fire-sens-multiplier"
+                  type="range"
+                  min={0.3}
+                  max={1.0}
+                  step={0.05}
+                  value={preferences.fireSensitivityMultiplier}
+                  onChange={(e) =>
+                    onUpdate({
+                      fireSensitivityMultiplier: Number(e.target.value),
+                    })
+                  }
+                  className="w-full accent-cyan-400 cursor-pointer"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* EMA Look Smoothing */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="aim-smoothing-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                Look Smoothing (EMA)
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {preferences.aimSmoothing}%
+              </span>
+            </div>
+            <input
+              id="aim-smoothing-slider"
+              data-testid="slider-aim-smoothing"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={preferences.aimSmoothing}
+              onChange={(e) =>
+                onUpdate({ aimSmoothing: Number(e.target.value) })
+              }
+              className="w-full accent-sky-400 cursor-pointer"
+            />
+          </div>
+
+          {/* Look Jitter Deadzone */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="aim-deadzone-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                Look Jitter Deadzone
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {preferences.aimDeadzone.toFixed(1)} px
+              </span>
+            </div>
+            <input
+              id="aim-deadzone-slider"
+              data-testid="slider-aim-deadzone"
+              type="range"
+              min={0.0}
+              max={2.5}
+              step={0.1}
+              value={preferences.aimDeadzone}
+              onChange={(e) =>
+                onUpdate({ aimDeadzone: Number(e.target.value) })
+              }
+              className="w-full accent-sky-400 cursor-pointer"
+            />
+          </div>
+
+          {/* Movement Stick Deadzone */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="deadzone-slider"
+                className="text-sm font-medium text-slate-200"
+              >
+                Movement Stick Deadzone
+              </label>
+              <span className="text-xs font-mono-tabular text-cyan-300">
+                {Math.round(preferences.deadzone * 100)}%
+              </span>
+            </div>
+            <input
+              id="deadzone-slider"
+              data-testid="slider-move-deadzone"
+              type="range"
+              min={0.05}
+              max={0.3}
+              step={0.01}
+              value={preferences.deadzone}
+              onChange={(e) => onUpdate({ deadzone: Number(e.target.value) })}
+              className="w-full accent-sky-400 cursor-pointer"
+            />
+          </div>
+
           {/* Joystick Size */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -56,7 +327,7 @@ export const ControllerSettings: React.FC<ControllerSettingsProps> = ({
                 htmlFor="joystick-size-slider"
                 className="text-sm font-medium text-slate-200"
               >
-                Joystick Size
+                Left Joystick Size
               </label>
               <span className="text-xs font-mono-tabular text-cyan-300">
                 {preferences.joystickSize} px
@@ -96,58 +367,6 @@ export const ControllerSettings: React.FC<ControllerSettingsProps> = ({
             </div>
           </div>
 
-          {/* Aim Sensitivity */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="aim-sensitivity-slider"
-                className="text-sm font-medium text-slate-200"
-              >
-                Aim Sensitivity
-              </label>
-              <span className="text-xs font-mono-tabular text-cyan-300">
-                {preferences.aimSensitivity.toFixed(1)}x
-              </span>
-            </div>
-            <input
-              id="aim-sensitivity-slider"
-              type="range"
-              min={0.4}
-              max={3.0}
-              step={0.1}
-              value={preferences.aimSensitivity}
-              onChange={(e) =>
-                onUpdate({ aimSensitivity: Number(e.target.value) })
-              }
-              className="w-full accent-cyan-400 cursor-pointer"
-            />
-          </div>
-
-          {/* Stick Deadzone */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="deadzone-slider"
-                className="text-sm font-medium text-slate-200"
-              >
-                Movement Deadzone
-              </label>
-              <span className="text-xs font-mono-tabular text-cyan-300">
-                {Math.round(preferences.deadzone * 100)}%
-              </span>
-            </div>
-            <input
-              id="deadzone-slider"
-              type="range"
-              min={0.05}
-              max={0.3}
-              step={0.01}
-              value={preferences.deadzone}
-              onChange={(e) => onUpdate({ deadzone: Number(e.target.value) })}
-              className="w-full accent-sky-400 cursor-pointer"
-            />
-          </div>
-
           {/* Handedness */}
           <div>
             <span className="block text-sm font-medium text-slate-200 mb-2">
@@ -183,6 +402,26 @@ export const ControllerSettings: React.FC<ControllerSettingsProps> = ({
 
           {/* Toggles */}
           <div className="space-y-2.5 pt-1">
+            <label className="flex items-center justify-between rounded-xl bg-[#060B18] border border-cyan-500/25 px-3.5 py-2.5 cursor-pointer">
+              <div>
+                <div className="text-sm font-medium text-slate-200">
+                  Auto-Fire While ADS
+                </div>
+                <div className="text-xs text-slate-400">
+                  Automatically send FIRE while the ADS button is active
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                data-testid="toggle-autofire-ads"
+                checked={preferences.autoFireWhileAds}
+                onChange={(e) =>
+                  onUpdate({ autoFireWhileAds: e.target.checked })
+                }
+                className="w-4 h-4 accent-cyan-400"
+              />
+            </label>
+
             <label className="flex items-center justify-between rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2.5 cursor-pointer">
               <div>
                 <div className="text-sm font-medium text-slate-200">

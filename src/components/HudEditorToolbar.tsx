@@ -14,7 +14,11 @@ import type {
   HudElementLayout,
   LayoutProfile,
 } from '../types/controller';
-import { HUD_ELEMENT_IDS, type PixelRect } from '../utils/hudLayout';
+import {
+  HUD_ELEMENT_IDS,
+  HUD_ELEMENT_META,
+  type PixelRect,
+} from '../utils/hudLayout';
 
 interface HudEditorToolbarProps {
   activeProfile: LayoutProfile;
@@ -38,6 +42,7 @@ interface HudEditorToolbarProps {
   onUpdatePositionPx: (id: HudElementId, x: number, y: number) => void;
   onUpdateSize: (id: HudElementId, width: number, height: number) => void;
   onUpdateOpacity: (id: HudElementId, opacity: number) => void;
+  onUpdateKeyBind: (id: HudElementId, keyBind: string) => void;
 }
 
 export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
@@ -62,9 +67,12 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
   onUpdatePositionPx,
   onUpdateSize,
   onUpdateOpacity,
+  onUpdateKeyBind,
 }) => {
   const maxX = Math.max(0, canvasSize.width - selectedRect.width);
   const maxY = Math.max(0, canvasSize.height - selectedRect.height);
+  const isRemappableButton =
+    selectedElement.kind === 'button' && selectedId !== 'sniperLock';
 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-12 sm:top-13 z-40 flex flex-col items-center px-2 sm:px-4 pt-1.5 gap-2">
@@ -127,8 +135,25 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Customize</span>
+            <span>Customize / Keys</span>
           </button>
+
+          {isRemappableButton && (
+            <div className="flex items-center gap-1 bg-[#050814] border border-cyan-500/35 rounded-lg px-2 h-8">
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                {HUD_ELEMENT_META[selectedId].label.split(' ')[0]} Key:
+              </span>
+              <input
+                type="text"
+                data-testid="toolbar-keybind-input"
+                aria-label="Selected button key binding"
+                maxLength={16}
+                value={selectedElement.keyBind ?? ''}
+                onChange={(e) => onUpdateKeyBind(selectedId, e.target.value)}
+                className="w-16 bg-transparent text-xs font-mono-tabular font-semibold text-cyan-300 focus:outline-none"
+              />
+            </div>
+          )}
         </div>
 
         {/* Right: Reset, Lock, Cancel, Save */}
@@ -203,11 +228,7 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
               >
                 {HUD_ELEMENT_IDS.map((id) => (
                   <option key={id} value={id}>
-                    {id === 'leftJoystick'
-                      ? 'Left Joystick'
-                      : id === 'rightJoystick'
-                        ? 'Right Joystick / Aim'
-                        : id.toUpperCase()}
+                    {HUD_ELEMENT_META[id].label}
                   </option>
                 ))}
               </select>
@@ -292,9 +313,19 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
               <input
                 id="inspector-width"
                 type="range"
-                min={selectedElement.kind === 'joystick' ? 92 : 56}
-                max={selectedElement.kind === 'joystick' ? 200 : 200}
-                value={selectedElement.width}
+                min={
+                  selectedElement.kind === 'joystick'
+                    ? 92
+                    : selectedElement.kind === 'lookpad'
+                      ? 140
+                      : 56
+                }
+                max={
+                  selectedElement.kind === 'lookpad'
+                    ? Math.max(200, Math.floor(canvasSize.width * 0.65))
+                    : 200
+                }
+                value={selectedRect.width}
                 onChange={(e) => {
                   const val = Number(e.target.value);
                   onUpdateSize(
@@ -302,7 +333,7 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
                     val,
                     selectedElement.kind === 'joystick'
                       ? val
-                      : selectedElement.height,
+                      : selectedRect.height,
                   );
                 }}
                 className="w-full accent-sky-400"
@@ -325,7 +356,11 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
                   htmlFor="inspector-height"
                   className="flex justify-between text-[11px] text-slate-300 mb-1"
                 >
-                  <span>Height (Button)</span>
+                  <span>
+                    {selectedElement.kind === 'lookpad'
+                      ? 'Height (Look Area)'
+                      : 'Height (Button)'}
+                  </span>
                   <span className="font-mono-tabular text-cyan-300">
                     {selectedRect.height}px
                   </span>
@@ -333,13 +368,17 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
                 <input
                   id="inspector-height"
                   type="range"
-                  min={44}
-                  max={140}
-                  value={selectedElement.height}
+                  min={selectedElement.kind === 'lookpad' ? 120 : 44}
+                  max={
+                    selectedElement.kind === 'lookpad'
+                      ? Math.max(160, canvasSize.height)
+                      : 140
+                  }
+                  value={selectedRect.height}
                   onChange={(e) =>
                     onUpdateSize(
                       selectedId,
-                      selectedElement.width,
+                      selectedRect.width,
                       Number(e.target.value),
                     )
                   }
@@ -372,6 +411,48 @@ export const HudEditorToolbar: React.FC<HudEditorToolbarProps> = ({
               />
             </div>
           </div>
+
+          {isRemappableButton && (
+            <div className="mt-2.5 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="inspector-keybind-input"
+                  className="text-[11px] font-medium text-slate-300"
+                >
+                  Key Binding:
+                </label>
+                <input
+                  id="inspector-keybind-input"
+                  data-testid="inspector-keybind-input"
+                  type="text"
+                  maxLength={16}
+                  value={selectedElement.keyBind ?? ''}
+                  onChange={(e) => onUpdateKeyBind(selectedId, e.target.value)}
+                  placeholder="Key (e.g. F, Tab)"
+                  className="h-7 w-28 rounded-lg bg-[#050814] border border-cyan-500/40 px-2 text-xs font-mono-tabular font-semibold text-cyan-200 focus:border-cyan-300 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {['Space', 'C', 'R', 'F', 'G', 'E', '1', '2', 'Tab', 'Q', 'V', 'Mouse 1', 'Mouse 2'].map(
+                  (presetKey) => (
+                    <button
+                      key={presetKey}
+                      type="button"
+                      onClick={() => onUpdateKeyBind(selectedId, presetKey)}
+                      className={`px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular transition-colors ${
+                        selectedElement.keyBind === presetKey
+                          ? 'bg-cyan-400 text-slate-950 border-white font-bold'
+                          : 'bg-[#050814] border-slate-700 text-slate-300 hover:border-cyan-400/50'
+                      }`}
+                    >
+                      {presetKey}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

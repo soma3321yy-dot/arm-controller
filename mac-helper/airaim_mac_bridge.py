@@ -15,13 +15,52 @@ KEY_MAP = {
     "s": "s",
     "d": "d",
     "jump": Key.space,
-    "reload": "r",
     "crouch": "c",
+    "reload": "r",
+    "knife": "f",
+    "grenade": "g",
+    "slot1": "1",
+    "slot2": "2",
+    "interact": "e",
+    "scoreboard": Key.tab,
     "sprint": Key.shift,
+}
+
+SPECIAL_KEY_ALIASES = {
+    "space": Key.space,
+    "tab": Key.tab,
+    "shift": Key.shift,
+    "ctrl": Key.ctrl,
+    "control": Key.ctrl,
+    "alt": Key.alt,
+    "esc": Key.esc,
+    "escape": Key.esc,
+    "enter": Key.enter,
+    "return": Key.enter,
 }
 
 pressed_wasd = set()
 pressed_buttons = set()
+
+
+def resolve_custom_target(custom_key: str | None, default_name: str):
+    if custom_key:
+        norm = custom_key.strip().lower()
+        if norm in ("mouse 1", "mouse1", "lmb"):
+            return ("mouse", Button.left)
+        if norm in ("mouse 2", "mouse2", "rmb"):
+            return ("mouse", Button.right)
+        if norm in SPECIAL_KEY_ALIASES:
+            return ("key", SPECIAL_KEY_ALIASES[norm])
+        if len(norm) == 1:
+            return ("key", norm)
+    if default_name == "fire":
+        return ("mouse", Button.left)
+    if default_name == "aim":
+        return ("mouse", Button.right)
+    if default_name in KEY_MAP:
+        return ("key", KEY_MAP[default_name])
+    return None
 
 
 def release_all_inputs() -> None:
@@ -32,22 +71,24 @@ def release_all_inputs() -> None:
             pass
     pressed_wasd.clear()
 
-    for btn_name in list(pressed_buttons):
+    for kind, target in list(pressed_buttons.values()):
         try:
-            if btn_name == "fire":
-                mouse.release(Button.left)
-            elif btn_name == "aim":
-                mouse.release(Button.right)
-            elif btn_name in KEY_MAP:
-                kb.release(KEY_MAP[btn_name])
+            if kind == "mouse":
+                mouse.release(target)
+            else:
+                kb.release(target)
         except Exception:
             pass
     pressed_buttons.clear()
 
 
 async def handle_client(ws) -> None:
+    global pressed_buttons
+    pressed_buttons = {}
     remote = getattr(ws, "remote_address", ("unknown", 0))
     print(f"[AirAim] Controller connected from {remote[0]}:{remote[1]}")
+    aim_rem_x = 0.0
+    aim_rem_y = 0.0
     try:
         async for raw in ws:
             try:
@@ -83,34 +124,34 @@ async def handle_client(ws) -> None:
             elif msg_type == "aim":
                 dx = float(msg.get("dx", 0))
                 dy = float(msg.get("dy", 0))
-                if dx != 0 or dy != 0:
-                    mouse.move(dx, dy)
+                aim_rem_x += dx
+                aim_rem_y += dy
+                move_x = int(aim_rem_x)
+                move_y = int(aim_rem_y)
+                aim_rem_x -= move_x
+                aim_rem_y -= move_y
+                if move_x != 0 or move_y != 0:
+                    mouse.move(move_x, move_y)
 
             elif msg_type == "button":
-                name = msg.get("name")
+                name = str(msg.get("name", ""))
                 pressed = bool(msg.get("pressed"))
-                if name == "fire":
+                custom_key = msg.get("key")
+                resolved = resolve_custom_target(custom_key, name)
+                if resolved is not None:
+                    kind, target = resolved
                     if pressed:
-                        mouse.press(Button.left)
-                        pressed_buttons.add("fire")
+                        if kind == "mouse":
+                            mouse.press(target)
+                        else:
+                            kb.press(target)
+                        pressed_buttons[name] = (kind, target)
                     else:
-                        mouse.release(Button.left)
-                        pressed_buttons.discard("fire")
-                elif name == "aim":
-                    if pressed:
-                        mouse.press(Button.right)
-                        pressed_buttons.add("aim")
-                    else:
-                        mouse.release(Button.right)
-                        pressed_buttons.discard("aim")
-                elif name in KEY_MAP:
-                    key_obj = KEY_MAP[name]
-                    if pressed:
-                        kb.press(key_obj)
-                        pressed_buttons.add(name)
-                    else:
-                        kb.release(key_obj)
-                        pressed_buttons.discard(name)
+                        active_target = pressed_buttons.pop(name, (kind, target))
+                        if active_target[0] == "mouse":
+                            mouse.release(active_target[1])
+                        else:
+                            kb.release(active_target[1])
     finally:
         release_all_inputs()
         print(f"[AirAim] Controller disconnected ({remote[0]}:{remote[1]})")

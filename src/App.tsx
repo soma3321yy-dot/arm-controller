@@ -14,6 +14,7 @@ import {
   Lock,
   Unlock,
   Layers,
+  Crosshair,
 } from 'lucide-react';
 import type {
   ButtonName,
@@ -44,6 +45,7 @@ import {
   duplicateProfile,
   getActiveProfile,
   HUD_ELEMENT_IDS,
+  HUD_ELEMENT_META,
   loadLayoutStore,
   mirrorElementsHorizontally,
   renameProfile,
@@ -58,8 +60,11 @@ import {
 } from './utils/hudLayout';
 import { WebSocketManager } from './services/WebSocketManager';
 import { LeftJoystick } from './components/LeftJoystick';
-import { RightJoystick } from './components/RightJoystick';
-import { SingleActionButton } from './components/ActionButtons';
+import { FreeLookPad } from './components/RightJoystick';
+import {
+  SingleActionButton,
+  type HudActionKind,
+} from './components/ActionButtons';
 import { ConnectionPanel } from './components/ConnectionPanel';
 import { ControllerSettings } from './components/ControllerSettings';
 import { SetupGuideModal } from './components/SetupGuideModal';
@@ -67,13 +72,27 @@ import { HudElementWrapper } from './components/HudElementWrapper';
 import { HudEditorToolbar } from './components/HudEditorToolbar';
 import { LayoutProfilesModal } from './components/LayoutProfilesModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import {
+  FineAdjustPanel,
+  SniperLockCluster,
+} from './components/SniperLockControls';
+import {
+  isAnyLockActive,
+  shouldBlockMainLookInput,
+} from './utils/sniperLock';
 
 const INITIAL_BUTTONS: Record<ButtonName, boolean> = {
   fire: false,
   aim: false,
   jump: false,
-  reload: false,
   crouch: false,
+  reload: false,
+  knife: false,
+  grenade: false,
+  slot1: false,
+  slot2: false,
+  interact: false,
+  scoreboard: false,
   sprint: false,
 };
 
@@ -86,6 +105,8 @@ export default function App() {
   }
 
   const canvasRef = useRef<HTMLElement | null>(null);
+  const fireSourcesRef = useRef<Set<string>>(new Set());
+  const fireStateRef = useRef<boolean>(false);
 
   const [preferences, setPreferences] = useState<ControllerPreferences>(() =>
     loadPreferences(),
@@ -97,6 +118,13 @@ export default function App() {
     wsRef.current!.getState(),
   );
   const [demoMode, setDemoMode] = useState(false);
+  const [sniperLockEnabled, setSniperLockEnabled] = useState(false);
+  const [hardLockEnabled, setHardLockEnabled] = useState(false);
+  const sniperLockRef = useRef(false);
+  sniperLockRef.current = sniperLockEnabled;
+  const hardLockRef = useRef(false);
+  hardLockRef.current = hardLockEnabled;
+  const wasdRef = useRef<WasdState>(INITIAL_WASD);
 
   // Modals & Editor state
   const [isConnectionOpen, setIsConnectionOpen] = useState(false);
@@ -111,7 +139,7 @@ export default function App() {
     HudElementLayout
   > | null>(null);
   const [selectedElementId, setSelectedElementId] =
-    useState<HudElementId>('fire');
+    useState<HudElementId>('fireRight');
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [activeGuides, setActiveGuides] = useState<AlignmentGuides>({
     vertical: [],
@@ -140,8 +168,10 @@ export default function App() {
     width: number;
     height: number;
   }>({
-    width: typeof window !== 'undefined' ? Math.max(300, window.innerWidth - 16) : 960,
-    height: typeof window !== 'undefined' ? Math.max(240, window.innerHeight - 100) : 600,
+    width:
+      typeof window !== 'undefined' ? Math.max(300, window.innerWidth - 16) : 960,
+    height:
+      typeof window !== 'undefined' ? Math.max(240, window.innerHeight - 100) : 600,
   });
 
   // Subscribe to WebSocketManager state and clean up on unmount
@@ -239,7 +269,6 @@ export default function App() {
     (patch: Partial<ControllerPreferences>) => {
       setPreferences((prev) => {
         const next = { ...prev, ...patch };
-        // Sync joystick size or handedness changes into active HUD profile smoothly
         if (
           typeof patch.joystickSize === 'number' &&
           patch.joystickSize !== prev.joystickSize
@@ -249,8 +278,6 @@ export default function App() {
             const updated = cloneElements(prof.elements);
             updated.leftJoystick.width = patch.joystickSize!;
             updated.leftJoystick.height = patch.joystickSize!;
-            updated.rightJoystick.width = patch.joystickSize!;
-            updated.rightJoystick.height = patch.joystickSize!;
             return saveProfileElements(store, prof.id, updated);
           });
         }
@@ -276,6 +303,7 @@ export default function App() {
 
   const handleMove = useCallback(
     (x: number, y: number, wasd: WasdState) => {
+      wasdRef.current = wasd;
       setMovementState({ x, y, wasd });
       const payload = buildMovementMessage(
         x,
@@ -295,7 +323,7 @@ export default function App() {
     [preferences.wasdMapping],
   );
 
-  const handleAim = useCallback((dx: number, dy: number) => {
+  const commitAimDelta = useCallback((dx: number, dy: number) => {
     setAimState({ dx, dy });
     const payload = buildAimMessage(dx, dy);
     setLastPacket(payload);
@@ -305,15 +333,110 @@ export default function App() {
     }
   }, []);
 
-  const handleButtonChange = useCallback((name: ButtonName, pressed: boolean) => {
-    setActiveButtons((prev) => ({ ...prev, [name]: pressed }));
-    const payload = buildButtonMessage(name, pressed);
-    setLastPacket(payload);
+  const handleMainAim = useCallback(
+    (dx: number, dy: number) => {
+      if (
+        shouldBlockMainLookInput(
+          {
+            sniperLockEnabled: sniperLockRef.current,
+            hardLockEnabled: hardLockRef.current,
+          },
+          wasdRef.current,
+        )
+      ) {
+        return;
+      }
+      commitAimDelta(dx, dy);
+    },
+    [commitAimDelta],
+  );
 
-    if (wsRef.current?.isConnected()) {
-      wsRef.current.sendButton(name, pressed);
+  const handleFineAim = useCallback(
+    (dx: number, dy: number) => {
+      commitAimDelta(dx, dy);
+    },
+    [commitAimDelta],
+  );
+
+  const handleButtonChange = useCallback(
+    (name: ButtonName, pressed: boolean, keyOverride?: string) => {
+      setActiveButtons((prev) => ({ ...prev, [name]: pressed }));
+      const payload = buildButtonMessage(name, pressed, keyOverride);
+      setLastPacket(payload);
+
+      if (wsRef.current?.isConnected()) {
+        wsRef.current.sendButton(name, pressed, keyOverride);
+      }
+    },
+    [],
+  );
+
+  const syncFireSource = useCallback(
+    (sourceId: string, pressed: boolean, keyOverride?: string) => {
+      if (pressed) {
+        fireSourcesRef.current.add(sourceId);
+      } else {
+        fireSourcesRef.current.delete(sourceId);
+      }
+      const nextFire = fireSourcesRef.current.size > 0;
+      if (nextFire !== fireStateRef.current) {
+        fireStateRef.current = nextFire;
+        handleButtonChange('fire', nextFire, keyOverride);
+      }
+    },
+    [handleButtonChange],
+  );
+
+  const handleAdsChange = useCallback(
+    (ads: boolean, keyOverride?: string) => {
+      handleButtonChange('aim', ads, keyOverride);
+      if (preferences.autoFireWhileAds) {
+        syncFireSource('adsAutoFire', ads);
+      }
+    },
+    [handleButtonChange, preferences.autoFireWhileAds, syncFireSource],
+  );
+
+  const handleActionPressChange = useCallback(
+    (hudId: HudActionKind, buttonName: ButtonName, pressed: boolean) => {
+      const configuredKey = displayedElements[hudId]?.keyBind?.trim();
+      const defaultKey = HUD_ELEMENT_META[hudId]?.defaultKeyBind;
+      const keyOverride =
+        configuredKey && defaultKey && configuredKey !== defaultKey
+          ? configuredKey
+          : undefined;
+
+      if (buttonName === 'fire') {
+        syncFireSource(hudId, pressed, keyOverride);
+        return;
+      }
+      if (buttonName === 'aim') {
+        handleAdsChange(pressed, keyOverride);
+        return;
+      }
+      handleButtonChange(buttonName, pressed, keyOverride);
+    },
+    [displayedElements, handleAdsChange, handleButtonChange, syncFireSource],
+  );
+
+  const handleSprintChange = useCallback(
+    (sprinting: boolean) => {
+      handleButtonChange('sprint', sprinting);
+    },
+    [handleButtonChange],
+  );
+
+  // Sync auto-fire source if toggle changes while ADS is active
+  useEffect(() => {
+    syncFireSource('adsAutoFire', preferences.autoFireWhileAds && activeButtons.aim);
+  }, [preferences.autoFireWhileAds, activeButtons.aim, syncFireSource]);
+
+  // Ensure switching ADS back to Hold mode clears any latched Toggle ADS state
+  useEffect(() => {
+    if (preferences.adsMode === 'hold' && activeButtons.aim) {
+      handleAdsChange(false);
     }
-  }, []);
+  }, [preferences.adsMode]);
 
   const toggleFullscreen = async () => {
     try {
@@ -334,6 +457,7 @@ export default function App() {
         wsRef.current.disconnect();
       }
       if (!next) {
+        wasdRef.current = INITIAL_WASD;
         setMovementState({ x: 0, y: 0, wasd: INITIAL_WASD });
         setAimState({ dx: 0, dy: 0 });
       }
@@ -347,7 +471,7 @@ export default function App() {
       return;
     }
     setDraftElements(cloneElements(activeProfile.elements));
-    setSelectedElementId('fire');
+    setSelectedElementId('fireRight');
     setActiveGuides({ vertical: [], horizontal: [] });
     setEditMode(true);
   };
@@ -433,6 +557,7 @@ export default function App() {
           ...prev,
           [id]: {
             ...prev[id],
+            fillHalfScreen: id === 'freeLookPad' ? false : prev[id].fillHalfScreen,
             xNorm: snapped.xNorm,
             yNorm: snapped.yNorm,
           },
@@ -480,6 +605,7 @@ export default function App() {
           ...prev,
           [id]: {
             ...prev[id],
+            fillHalfScreen: id === 'freeLookPad' ? false : prev[id].fillHalfScreen,
             xNorm: clamped.xNorm,
             yNorm: clamped.yNorm,
           },
@@ -498,6 +624,22 @@ export default function App() {
           [id]: {
             ...prev[id],
             opacity: Math.max(0.25, Math.min(1, opacity)),
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  const handleInspectorKeyBind = useCallback(
+    (id: HudElementId, keyBind: string) => {
+      setDraftElements((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          [id]: {
+            ...prev[id],
+            keyBind: keyBind.slice(0, 16),
           },
         };
       });
@@ -535,6 +677,11 @@ export default function App() {
 
   const isPortrait = viewport.width < 768 && viewport.height > viewport.width;
   const isShortLandscape = !isPortrait && viewport.height <= 480;
+  const isMainLookBlocked = shouldBlockMainLookInput(
+    { sniperLockEnabled, hardLockEnabled },
+    movementState.wasd,
+  );
+  const anyLockActive = isAnyLockActive({ sniperLockEnabled, hardLockEnabled });
 
   const renderElementContent = (id: HudElementId) => {
     const rect = resolvedRects[id];
@@ -548,29 +695,66 @@ export default function App() {
           demoMode={demoMode}
           embedLabel
           onMove={handleMove}
+          onSprintChange={handleSprintChange}
         />
       );
     }
-    if (id === 'rightJoystick') {
+    if (id === 'freeLookPad') {
       return (
-        <RightJoystick
-          size={rect.width}
+        <FreeLookPad
+          width={rect.width}
+          height={rect.height}
           sensitivity={preferences.aimSensitivity}
+          curveStrength={preferences.aimCurveStrength}
+          adsMultiplier={preferences.adsSensitivityMultiplier}
+          fireSensitivityReductionEnabled={
+            preferences.fireSensitivityReductionEnabled
+          }
+          fireSensitivityMultiplier={preferences.fireSensitivityMultiplier}
+          smoothing={preferences.aimSmoothing}
+          deadzonePx={preferences.aimDeadzone}
           vibrationEnabled={preferences.vibrationEnabled}
           demoMode={demoMode}
-          embedLabel
-          onAim={handleAim}
+          isAdsActive={activeButtons.aim}
+          isFiring={activeButtons.fire}
+          sniperLockEnabled={sniperLockEnabled}
+          hardLockEnabled={hardLockEnabled}
+          isMainLookBlocked={isMainLookBlocked}
+          onAim={handleMainAim}
         />
       );
     }
+    if (id === 'sniperLock') {
+      return (
+        <SniperLockCluster
+          width={rect.width}
+          height={rect.height}
+          sniperLockEnabled={sniperLockEnabled}
+          hardLockEnabled={hardLockEnabled}
+          vibrationEnabled={preferences.vibrationEnabled}
+          onToggleSniperLock={() => setSniperLockEnabled((v) => !v)}
+          onToggleHardLock={() => setHardLockEnabled((v) => !v)}
+        />
+      );
+    }
+    const buttonKey: ButtonName =
+      id === 'fireLeft' || id === 'fireRight' ? 'fire' : id;
     return (
       <SingleActionButton
-        name={id}
+        hudId={id}
         vibrationEnabled={preferences.vibrationEnabled}
-        isPressedExternal={Boolean(activeButtons[id])}
+        isPressedExternal={Boolean(activeButtons[buttonKey])}
+        activationMode={
+          id === 'aim'
+            ? preferences.adsMode
+            : id === 'crouch'
+              ? 'toggle'
+              : 'hold'
+        }
+        keyBind={displayedElements[id].keyBind}
         width={rect.width}
         height={rect.height}
-        onButtonChange={handleButtonChange}
+        onActionPressChange={handleActionPressChange}
       />
     );
   };
@@ -581,6 +765,8 @@ export default function App() {
       data-mode={isConnected ? 'connected' : demoMode ? 'demo' : 'disconnected'}
       data-editing={editMode ? 'true' : 'false'}
       data-locked={layoutStore.isLocked ? 'true' : 'false'}
+      data-sniper-lock={sniperLockEnabled ? 'true' : 'false'}
+      data-hard-lock={hardLockEnabled ? 'true' : 'false'}
       className="relative h-dvh w-screen overflow-hidden bg-[#050814] text-slate-100 flex flex-col justify-between select-none"
     >
       {/* Subtle tactical horizon vignette */}
@@ -811,19 +997,20 @@ export default function App() {
           onUpdatePositionPx={handleInspectorPositionPx}
           onUpdateSize={handleResizeMove}
           onUpdateOpacity={handleInspectorOpacity}
+          onUpdateKeyBind={handleInspectorKeyBind}
         />
       )}
 
       {/* Main Controller Cockpit */}
       <main className="relative z-10 flex-1 flex flex-col px-2 sm:px-4 py-1.5 sm:py-2 overflow-hidden">
-        {/* Compact Status / Orientation Alert Row (hidden in Edit Mode so full safe canvas is clear) */}
+        {/* Compact Status / Orientation Alert Row */}
         {!editMode && (
           <div className="flex flex-col items-center gap-1 shrink-0 pb-1">
             {isPortrait && (
               <div className="w-full max-w-md rounded-xl bg-sky-950/60 border border-sky-400/35 px-3 py-1 text-xs text-sky-200 flex items-center justify-center gap-2">
                 <Smartphone className="w-4 h-4 rotate-90 shrink-0 text-sky-300" />
                 <span>
-                  Rotate your phone to landscape for two-thumb FPS play.
+                  Rotate your phone to landscape for two-thumb claw FPS play.
                 </span>
               </div>
             )}
@@ -868,8 +1055,8 @@ export default function App() {
                 className="w-full max-w-2xl rounded-xl bg-cyan-950/40 border border-cyan-400/40 px-3 py-1 flex items-center justify-between gap-2 text-xs text-cyan-100"
               >
                 <span className="truncate">
-                  Demo Mode active — animated stick preview & live packet
-                  monitor (no Mac helper connected).
+                  Demo Mode active — 60Hz free-look & auto-sprint preview (no
+                  Mac helper connected).
                 </span>
                 <button
                   type="button"
@@ -926,11 +1113,11 @@ export default function App() {
               />
             ))}
 
-          {/* Center Tactical Telemetry Preview (Play Mode, non-blocking) */}
+          {/* Center Tactical Telemetry Preview & ADS Active Indicator */}
           {!editMode && (
-            <div className="pointer-events-none absolute inset-x-0 top-2 sm:top-6 flex justify-center px-3 z-0">
-              <div className="w-full max-w-[260px] sm:max-w-xs rounded-2xl bg-[#091022]/75 border border-sky-500/15 px-3.5 py-2 backdrop-blur-sm">
-                <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 border-b border-slate-800/80 pb-1 mb-1.5">
+            <div className="pointer-events-none absolute inset-x-0 top-20 sm:top-2 flex flex-col items-center gap-1.5 px-3 z-20">
+              <div className="w-full max-w-[250px] sm:max-w-[285px] rounded-2xl bg-[#091022]/80 border border-sky-500/20 px-3 py-1.5 backdrop-blur-sm">
+                <div className="flex items-center justify-between text-[10px] text-slate-400 border-b border-slate-800/80 pb-1 mb-1">
                   <span className="font-display font-semibold tracking-wide text-slate-300 truncate">
                     {isConnected
                       ? 'LIVE STREAM'
@@ -939,9 +1126,9 @@ export default function App() {
                         : 'INPUT PREVIEW'}
                   </span>
                   <span className="font-mono-tabular text-cyan-300 shrink-0 ml-2">
-                    {activeProfile.name} ·{' '}
-                    {preferences.handedness === 'left' ? 'LEFTY' : 'STD'} ·{' '}
-                    {preferences.aimSensitivity.toFixed(1)}x
+                    {preferences.aimSensitivity.toFixed(1)}x · C
+                    {preferences.aimCurveStrength.toFixed(1)} · S
+                    {preferences.aimSmoothing}%
                   </span>
                 </div>
 
@@ -989,7 +1176,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col justify-center text-[11px] font-mono-tabular">
+                  <div className="flex flex-col justify-center text-[10px] sm:text-[11px] font-mono-tabular">
                     <span className="text-slate-400">
                       M{' '}
                       <span className="text-slate-100">
@@ -1004,7 +1191,7 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="flex flex-col justify-center items-end text-[11px] font-mono-tabular">
+                  <div className="flex flex-col justify-center items-end text-[10px] sm:text-[11px] font-mono-tabular">
                     <span className="text-slate-400">ACTIVE</span>
                     <span className="text-sky-300 truncate max-w-[82px]">
                       {(Object.keys(activeButtons) as ButtonName[])
@@ -1017,13 +1204,28 @@ export default function App() {
 
                 <div
                   data-testid="packet-preview"
-                  className="mt-1.5 pt-1 border-t border-slate-800/80 text-[10px] font-mono-tabular text-slate-400 truncate"
+                  className="mt-1 pt-1 border-t border-slate-800/80 text-[10px] font-mono-tabular text-slate-400 truncate"
                 >
                   {lastPacket
                     ? JSON.stringify(lastPacket)
                     : '{"type":"idle","status":"ready"}'}
                 </div>
               </div>
+
+              {activeButtons.aim && (
+                <div
+                  data-testid="ads-active-indicator"
+                  role="status"
+                  aria-live="polite"
+                  className="px-3 py-1 rounded-xl bg-cyan-400/95 border border-white/80 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.55)] flex items-center gap-1.5 text-[11px] font-display font-bold tracking-wider"
+                >
+                  <Crosshair className="w-3.5 h-3.5 shrink-0" />
+                  <span>ADS ACTIVE</span>
+                  <span className="font-mono-tabular text-[10px] font-semibold opacity-80">
+                    · RMB HELD ({preferences.adsMode === 'toggle' ? 'TOGGLE' : 'HOLD'})
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
@@ -1045,6 +1247,18 @@ export default function App() {
               {renderElementContent(id)}
             </HudElementWrapper>
           ))}
+
+          {/* Fine Adjust 10% Precision Panel (visible whenever Sniper Lock or Hard Lock is active) */}
+          {anyLockActive && !editMode && (
+            <FineAdjustPanel
+              baseSensitivity={preferences.aimSensitivity}
+              adsMultiplier={preferences.adsSensitivityMultiplier}
+              isAdsActive={activeButtons.aim}
+              hardLockEnabled={hardLockEnabled}
+              vibrationEnabled={preferences.vibrationEnabled}
+              onFineAim={handleFineAim}
+            />
+          )}
         </section>
       </main>
 

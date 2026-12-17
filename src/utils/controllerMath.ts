@@ -46,6 +46,13 @@ export function mapMovementToWasd(
 }
 
 /**
+ * Returns true when the left joystick is pushed past 90% forward (negative Y).
+ */
+export function shouldAutoSprint(y: number, forwardThreshold = 0.9): boolean {
+  return -y > forwardThreshold;
+}
+
+/**
  * Normalizes raw pointer offsets relative to joystick center into [-1, +1]
  * with radial clamping and deadzone compensation.
  */
@@ -245,6 +252,7 @@ export function buildAimMessage(dx: number, dy: number): AimPayload {
 export function buildButtonMessage(
   name: ButtonName,
   pressed: boolean,
+  key?: string,
 ): ButtonPayload {
-  return { type: 'button', name, pressed };
+  return key ? { type: 'button', name, pressed, key } : { type: 'button', name, pressed };
 }

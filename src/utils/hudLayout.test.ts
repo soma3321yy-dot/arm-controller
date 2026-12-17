@@ -19,7 +19,7 @@ import {
 } from './hudLayout';
 import type { HudElementId } from '../types/controller';
 
-test('resolveElementPixelRect keeps every element inside safe boundaries on all screen sizes', () => {
+test('resolveElementPixelRect keeps every element inside safe boundaries and spans right half for freeLookPad', () => {
   const defaults = createDefaultElements();
   const viewports = [
     { w: 640, h: 320 },
@@ -42,6 +42,11 @@ test('resolveElementPixelRect keeps every element inside safe boundaries on all 
         `${key} bottom <= ${vp.h} (got ${rect.y + rect.height})`,
       );
     }
+
+    const lookRect = resolveElementPixelRect(defaults.freeLookPad, vp.w, vp.h);
+    assert.equal(lookRect.x, Math.floor(vp.w / 2));
+    assert.equal(lookRect.width, Math.floor(vp.w / 2));
+    assert.equal(lookRect.height, vp.h);
   }
 });
 
@@ -66,19 +71,21 @@ test('computeSnappedPosition aligns with canvas center and sibling edges', () =>
     rects[id] = resolveElementPixelRect(defaults[id], 800, 400);
   }
 
-  // Dragging 'fire' near canvas horizontal center
+  // Dragging 'fireLeft' near canvas horizontal center
+  const fw = defaults.fireLeft.width;
+  const fh = defaults.fireLeft.height;
   const centerSnap = computeSnappedPosition(
-    'fire',
-    349, // 349 + 52 = 401 (within 7px of 400)
+    'fireLeft',
+    400 - fw / 2 + 1,
     150,
-    104,
-    58,
+    fw,
+    fh,
     rects,
     800,
     400,
     { snapToGrid: false, snapThreshold: 7 },
   );
-  assert.equal(centerSnap.x, 348); // 400 - 104/2
+  assert.equal(centerSnap.x, 400 - fw / 2);
   assert.ok(centerSnap.guides.vertical.includes(400));
 
   // Aligning 'jump' top edge with 'reload' top edge
@@ -87,8 +94,8 @@ test('computeSnappedPosition aligns with canvas center and sibling edges', () =>
     'jump',
     100,
     reloadTop + 4,
-    82,
-    48,
+    74,
+    46,
     rects,
     800,
     400,
@@ -110,7 +117,7 @@ test('resizeElementWithBounds enforces joystick square ratio and button min heig
   assert.equal(resizedStick.width, 160);
   assert.equal(resizedStick.height, 160);
 
-  const tinyBtn = resizeElementWithBounds(defaults.fire, 20, 10, 800, 400);
+  const tinyBtn = resizeElementWithBounds(defaults.fireLeft, 20, 10, 800, 400);
   assert.ok(tinyBtn.width >= 56);
   assert.ok(tinyBtn.height >= 44);
 });
@@ -119,41 +126,35 @@ test('profile CRUD supports duplicate, rename, switch, save, reset, delete, and 
   let store = createInitialLayoutStore();
   assert.equal(store.profiles.length, 3); // default, compact, custom
 
-  // Duplicate default into custom profile
   const dup = duplicateProfile(store, 'default', 'Claw Grip');
   assert.ok(dup.createdId);
   store = dup.store;
   assert.equal(store.activeProfileId, dup.createdId);
   assert.equal(store.profiles.length, 4);
 
-  // Rename custom profile
   store = renameProfile(store, dup.createdId!, 'Tournament Claw');
   assert.equal(
     store.profiles.find((p) => p.id === dup.createdId)?.name,
     'Tournament Claw',
   );
 
-  // Modify and save elements
   const edited = createDefaultElements();
-  edited.fire.opacity = 0.65;
+  edited.fireLeft.opacity = 0.65;
   store = saveProfileElements(store, dup.createdId!, edited);
   assert.equal(
-    store.profiles.find((p) => p.id === dup.createdId)?.elements.fire.opacity,
+    store.profiles.find((p) => p.id === dup.createdId)?.elements.fireLeft.opacity,
     0.65,
   );
 
-  // Built-in default cannot be deleted
   const afterBlockedDelete = deleteProfile(store, 'default');
   assert.equal(afterBlockedDelete.profiles.length, 4);
 
-  // Reset restores preset values
   store = resetProfileToPreset(store, dup.createdId!);
   assert.equal(
-    store.profiles.find((p) => p.id === dup.createdId)?.elements.fire.opacity,
+    store.profiles.find((p) => p.id === dup.createdId)?.elements.fireLeft.opacity,
     0.98,
   );
 
-  // Switch & persist in storage
   store = switchProfile(store, 'compact');
   const map = new Map<string, string>();
   const mockStorage = {
@@ -167,7 +168,6 @@ test('profile CRUD supports duplicate, rename, switch, save, reset, delete, and 
   assert.equal(reloaded.activeProfileId, 'compact');
   assert.equal(reloaded.profiles.length, 4);
 
-  // Delete custom profile
   const afterDelete = deleteProfile(reloaded, dup.createdId!);
   assert.equal(afterDelete.profiles.length, 3);
 });
@@ -175,5 +175,39 @@ test('profile CRUD supports duplicate, rename, switch, save, reset, delete, and 
 test('mirrorElementsHorizontally flips normalized X positions for handedness', () => {
   const defaults = createDefaultElements();
   const mirrored = mirrorElementsHorizontally(defaults);
-  assert.equal(mirrored.leftJoystick.xNorm, 0.98);
+  assert.equal(mirrored.leftJoystick.xNorm, 0.97);
+  assert.equal(mirrored.freeLookPad.xNorm, 0);
+});
+
+test('default key bindings include requested FPS keys and persist custom remaps', () => {
+  const defaults = createDefaultElements();
+  assert.equal(defaults.jump.keyBind, 'Space');
+  assert.equal(defaults.crouch.keyBind, 'C');
+  assert.equal(defaults.reload.keyBind, 'R');
+  assert.equal(defaults.knife.keyBind, 'F');
+  assert.equal(defaults.grenade.keyBind, 'G');
+  assert.equal(defaults.slot1.keyBind, '1');
+  assert.equal(defaults.slot2.keyBind, '2');
+  assert.equal(defaults.interact.keyBind, 'E');
+  assert.equal(defaults.scoreboard.keyBind, 'Tab');
+
+  let store = createInitialLayoutStore();
+  const edited = createDefaultElements();
+  edited.knife.keyBind = 'V';
+  store = saveProfileElements(store, 'custom', edited);
+  store = switchProfile(store, 'custom');
+
+  const map = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+  };
+  saveLayoutStore(store, mockStorage);
+  const reloaded = loadLayoutStore(mockStorage);
+  assert.equal(
+    reloaded.profiles.find((p) => p.id === 'custom')?.elements.knife.keyBind,
+    'V',
+  );
 });
